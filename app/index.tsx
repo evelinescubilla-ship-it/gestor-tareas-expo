@@ -25,7 +25,7 @@ import {
 import { colors, radius } from '../src/theme';
 import type { Task, TaskFilters, TaskStatus } from '../src/types/task';
 import { countTasks } from '../src/utils/taskFilters';
-import { validateTitle } from '../src/utils/taskValidation';
+import { validateDescription, validateTitle } from '../src/utils/taskValidation';
 
 /** Espera antes de consultar al escribir en el buscador (debounce). */
 const SEARCH_DEBOUNCE_MS = 275;
@@ -47,6 +47,7 @@ export default function TaskManagerScreen() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<TaskStatus>('todas');
   const [newTitle, setNewTitle] = useState('');
+  const [newDescription, setNewDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState<Set<number>>(() => new Set());
@@ -124,14 +125,22 @@ export default function TaskManagerScreen() {
       setFeedback(titleError);
       return;
     }
+    const description = newDescription.trim();
+    const descriptionError = validateDescription(description);
+    if (descriptionError) {
+      setFeedback(descriptionError);
+      return;
+    }
     if (creating.current) return;
 
     creating.current = true;
     setSaving(true);
     setFeedback(null);
     try {
-      await tasksService.create({ title: newTitle.trim() });
+      await tasksService.create({ title: newTitle.trim(), description });
+      // Se limpia solo si salió bien (no en finally: borraría el texto al fallar).
       setNewTitle('');
+      setNewDescription('');
       setFeedback(
         status === 'completadas'
           ? 'Tarea creada como pendiente: elegí Todas o Pendientes para verla.'
@@ -246,6 +255,16 @@ export default function TaskManagerScreen() {
             )}
           </Pressable>
         </View>
+        <TextInput
+          accessibilityLabel="Descripción de la nueva tarea"
+          placeholder="Detalle opcional"
+          placeholderTextColor={colors.muted}
+          value={newDescription}
+          onChangeText={setNewDescription}
+          editable={!saving}
+          multiline
+          style={[styles.input, styles.descriptionInput]}
+        />
       </View>
 
       {/* Búsqueda y filtros */}
@@ -356,6 +375,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   searchInput: { backgroundColor: colors.surface },
+  descriptionInput: { minHeight: 64, textAlignVertical: 'top' },
   addButton: {
     backgroundColor: colors.primary,
     borderRadius: radius.sm,
